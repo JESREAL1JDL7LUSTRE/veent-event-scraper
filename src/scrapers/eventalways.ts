@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
-import { chromium } from 'playwright';
 import { BaseScraper, type RunResult, type ScrapedEvent, type ScrapedOrganizer, type ScrapedVenue } from './base.js';
+import { createStealthBrowser } from './camoufox.js';
 import { saveEvents, saveOrganizers } from './save.js';
 
 const BASE_URL = 'https://www.eventalways.com';
@@ -142,13 +142,13 @@ export class EventAlwaysScraper extends BaseScraper {
 
   async run(): Promise<RunResult> {
     const allCards = new Map<string, Record<string, string>>();
-    const browser = await chromium.launch({ headless: true });
+    const browser = await createStealthBrowser();
 
     try {
       for (const baseUrl of CATEGORY_URLS) {
         for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
           const url = pageNum === 1 ? baseUrl : `${baseUrl}?page=${pageNum}`;
-          const context = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' });
+          const context = await browser.newContext({ viewport: null });
           const page = await context.newPage();
           try {
             await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
@@ -156,7 +156,6 @@ export class EventAlwaysScraper extends BaseScraper {
             const html = await page.content();
             if (html.includes('Just a moment')) {
               console.warn(`eventalways: Cloudflare blocked ${url}`);
-              await context.close();
               break;
             }
             const cards = parseListingCards(html, baseUrl);
@@ -164,11 +163,12 @@ export class EventAlwaysScraper extends BaseScraper {
               const key = card.externalId || card.url;
               if (key && !allCards.has(key)) allCards.set(key, card);
             }
-            if (!hasNextPage(html, pageNum)) { await context.close(); break; }
+            if (!hasNextPage(html, pageNum)) break;
           } catch (err) {
             console.error(`eventalways: listing failed ${url}:`, err);
+          } finally {
+            await context.close();
           }
-          await context.close();
         }
       }
 
@@ -178,7 +178,7 @@ export class EventAlwaysScraper extends BaseScraper {
       const orgMap = new Map<string, ScrapedOrganizer>();
 
       for (const card of allCards.values()) {
-        const context = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' });
+        const context = await browser.newContext({ viewport: null });
         const page = await context.newPage();
         try {
           await page.goto(card.url, { waitUntil: 'networkidle', timeout: 30_000 });

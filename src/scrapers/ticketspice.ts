@@ -53,12 +53,22 @@ const googleSearchUrls = async (queries: string[]): Promise<Set<string>> => {
       try {
         await page.goto(`https://www.google.com/search?q=${encodeURIComponent(query)}&num=30`, { waitUntil: 'domcontentloaded', timeout: 20_000 });
         await page.waitForTimeout(1500);
-        const links = await page.evaluate(() =>
+        const rawLinks = await page.evaluate(() =>
           [...document.querySelectorAll('a[href]')].map((a) => (a as HTMLAnchorElement).href)
         );
-        for (const link of links) {
-          if (typeof link === 'string' && link.includes('.ticketspice.com/') && isEventUrl(link)) {
-            found.add(cleanUrl(link));
+        for (const link of rawLinks) {
+          if (typeof link !== 'string') continue;
+          // Google wraps SERP links as /url?q=https://sub.ticketspice.com/... — extract the real URL
+          const decodedLinks: string[] = [link];
+          try {
+            const u = new URL(link);
+            const q = u.searchParams.get('q') ?? u.searchParams.get('url') ?? '';
+            if (q) decodedLinks.push(q);
+          } catch { /* skip */ }
+          for (const resolved of decodedLinks) {
+            if (resolved.includes('.ticketspice.com/') && isEventUrl(resolved)) {
+              found.add(cleanUrl(resolved));
+            }
           }
         }
       } catch (err) {

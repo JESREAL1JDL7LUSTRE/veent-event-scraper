@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { djangoContentType, authPermission, authGroup, authGroupPermissions, authUser, authUserGroups, authUserUserPermissions, djangoAdminLog, eventsVenue, eventsEvent, eventsOrganizer, eventsSearchquery, eventsScraperrun } from "./schema";
+import { djangoContentType, authPermission, authGroup, authGroupPermissions, authUser, authUserGroups, authUserUserPermissions, djangoAdminLog, eventsScraperrun, eventsBandwidthlog, eventsVenue, eventsEvent, eventsOrganizer, eventsSearchquery, axesAccessattempt, axesAccessattemptexpiration } from "./schema";
 
 export const authPermissionRelations = relations(authPermission, ({one, many}) => ({
 	djangoContentType: one(djangoContentType, {
@@ -71,6 +71,21 @@ export const djangoAdminLogRelations = relations(djangoAdminLog, ({one}) => ({
 	}),
 }));
 
+export const eventsBandwidthlogRelations = relations(eventsBandwidthlog, ({one}) => ({
+	eventsScraperrun: one(eventsScraperrun, {
+		fields: [eventsBandwidthlog.scraperRunId],
+		references: [eventsScraperrun.id]
+	}),
+}));
+
+export const eventsScraperrunRelations = relations(eventsScraperrun, ({one, many}) => ({
+	eventsBandwidthlogs: many(eventsBandwidthlog),
+	authUser: one(authUser, {
+		fields: [eventsScraperrun.triggeredById],
+		references: [authUser.id]
+	}),
+}));
+
 export const eventsEventRelations = relations(eventsEvent, ({one}) => ({
 	eventsVenue: one(eventsVenue, {
 		fields: [eventsEvent.venueId],
@@ -98,9 +113,13 @@ export const eventsSearchqueryRelations = relations(eventsSearchquery, ({many}) 
 	eventsEvents: many(eventsEvent),
 }));
 
-export const eventsScraperrunRelations = relations(eventsScraperrun, ({one}) => ({
-	authUser: one(authUser, {
-		fields: [eventsScraperrun.triggeredById],
-		references: [authUser.id]
+export const axesAccessattemptexpirationRelations = relations(axesAccessattemptexpiration, ({one}) => ({
+	axesAccessattempt: one(axesAccessattempt, {
+		fields: [axesAccessattemptexpiration.accessAttemptId],
+		references: [axesAccessattempt.id]
 	}),
+}));
+
+export const axesAccessattemptRelations = relations(axesAccessattempt, ({many}) => ({
+	axesAccessattemptexpirations: many(axesAccessattemptexpiration),
 }));

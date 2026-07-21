@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import type { Element } from 'domhandler';
-import { chromium } from 'playwright';
 import { BaseScraper, type RunResult, type ScrapedEvent, type ScrapedOrganizer, type ScrapedVenue } from './base.js';
+import { createStealthBrowser } from './camoufox.js';
 import { saveEvents, saveOrganizers } from './save.js';
 
 const LISTING_URL = 'https://happeningnext.com/city/ph~cagayan-de-oro~09/';
@@ -59,11 +59,9 @@ export class HappeningNextCDOScraper extends BaseScraper {
     const events: ScrapedEvent[] = [];
     const orgMap = new Map<string, ScrapedOrganizer>();
 
-    const browser = await chromium.launch({ headless: true });
+    const browser = await createStealthBrowser();
     try {
-      const context = await browser.newContext({
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-      });
+      const context = await browser.newContext({ viewport: null });
       const page = await context.newPage();
 
       await page.goto(LISTING_URL, { waitUntil: 'domcontentloaded', timeout: 30_000 });

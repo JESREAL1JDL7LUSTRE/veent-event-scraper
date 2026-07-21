@@ -15,6 +15,8 @@ import { RacemeisterPartnersScraper } from './racemeister-partners.js';
 import { GooglePlacesVenueScraper } from './google-places.js';
 import { AllEventsPHScraper } from './allevents-ph.js';
 import { AllEventsPHOrganizersScraper } from './allevents-ph-organizers.js';
+import { AllEventsCDOScraper } from './allevents-cdo.js';
+import { TesseraScraper } from './tessera.js';
 import { HappeningNextCDOScraper } from './happeningnext.js';
 import { EventAlwaysScraper } from './eventalways.js';
 import { MeetupScraper } from './meetup.js';
@@ -78,6 +80,12 @@ export const SCRAPERS: Record<string, { new (): BaseScraper; meta: ScraperMeta }
   }),
   allevents_in_organizers: Object.assign(AllEventsPHOrganizersScraper, {
     meta: { key: 'allevents_in_organizers', label: 'AllEvents.in Organizers', description: 'Two-phase organizer enrichment for AllEvents.in events', usesPlaywright: true },
+  }),
+  allevents_cdo: Object.assign(AllEventsCDOScraper, {
+    meta: { key: 'allevents_cdo', label: 'AllEvents CDO', description: 'CDO events from AllEvents.in via AJAX-JSON interception + HTML fallback — uses Playwright + Cloudflare bypass', usesPlaywright: true },
+  }),
+  tessera: Object.assign(TesseraScraper, {
+    meta: { key: 'tessera', label: 'Tessera', description: 'Singapore events from yourtessera.com via schema.org/Event JSON-LD — uses Playwright headless browser', usesPlaywright: true },
   }),
   happeningnext_cdo: Object.assign(HappeningNextCDOScraper, {
     meta: { key: 'happeningnext_cdo', label: 'HappeningNext CDO', description: 'CDO events from HappeningNext.com — uses Playwright + Cloudflare bypass', usesPlaywright: true },

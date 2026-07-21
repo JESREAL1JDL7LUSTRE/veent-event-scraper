@@ -1,4 +1,4 @@
-import { pgTable, bigint, varchar, timestamp, unique, integer, index, foreignKey, boolean, check, text, smallint, uniqueIndex, doublePrecision, jsonb } from "drizzle-orm/pg-core"
+import { pgTable, bigint, varchar, timestamp, unique, integer, index, foreignKey, boolean, check, text, smallint, uniqueIndex, doublePrecision, jsonb, inet } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -194,6 +194,29 @@ export const djangoSession = pgTable("django_session", {
 	index("django_session_session_key_c0390e0f_like").using("btree", table.sessionKey.asc().nullsLast().op("varchar_pattern_ops")),
 ]);
 
+export const eventsBandwidthlog = pgTable("events_bandwidthlog", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "events_bandwidthlog_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	source: varchar({ length: 120 }).notNull(),
+	proxyType: varchar("proxy_type", { length: 40 }).notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	bytesTransferred: bigint("bytes_transferred", { mode: "number" }).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	scraperRunId: bigint("scraper_run_id", { mode: "number" }),
+}, (table) => [
+	index("events_bandwidthlog_proxy_type_4c6ecd32").using("btree", table.proxyType.asc().nullsLast().op("text_ops")),
+	index("events_bandwidthlog_proxy_type_4c6ecd32_like").using("btree", table.proxyType.asc().nullsLast().op("varchar_pattern_ops")),
+	index("events_bandwidthlog_scraper_run_id_920ff576").using("btree", table.scraperRunId.asc().nullsLast().op("int8_ops")),
+	index("events_bandwidthlog_source_e011c72f").using("btree", table.source.asc().nullsLast().op("text_ops")),
+	index("events_bandwidthlog_source_e011c72f_like").using("btree", table.source.asc().nullsLast().op("varchar_pattern_ops")),
+	foreignKey({
+			columns: [table.scraperRunId],
+			foreignColumns: [eventsScraperrun.id],
+			name: "events_bandwidthlog_scraper_run_id_920ff576_fk_events_sc"
+		}),
+]);
+
 export const eventsEvent = pgTable("events_event", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "events_event_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
@@ -222,14 +245,16 @@ export const eventsEvent = pgTable("events_event", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	searchQueryId: bigint("search_query_id", { mode: "number" }),
 	registrationUrl: varchar("registration_url", { length: 2000 }).notNull(),
-	rawText: text("raw_text").notNull().default(''),
 	postDate: timestamp("post_date", { withTimezone: true, mode: 'string' }),
+	rawText: text("raw_text").default('').notNull(),
 	enrichedAt: timestamp("enriched_at", { withTimezone: true, mode: 'string' }),
+	crmPushedAt: timestamp("crm_pushed_at", { withTimezone: true, mode: 'string' }),
 }, (table) => [
+	index("events_event_crm_pushed_at_0a89ddca").using("btree", table.crmPushedAt.asc().nullsLast().op("timestamptz_ops")),
 	index("events_event_external_id_3614f13d").using("btree", table.externalId.asc().nullsLast().op("text_ops")),
 	index("events_event_external_id_3614f13d_like").using("btree", table.externalId.asc().nullsLast().op("varchar_pattern_ops")),
 	index("events_event_organizer_ref_id_6162f247").using("btree", table.organizerRefId.asc().nullsLast().op("int8_ops")),
-	index("events_event_post_date_idx").using("btree", table.postDate.asc().nullsLast().op("timestamptz_ops")),
+	index("events_event_post_date_50c76259").using("btree", table.postDate.asc().nullsLast().op("timestamptz_ops")),
 	index("events_event_search_query_id_32555112").using("btree", table.searchQueryId.asc().nullsLast().op("int8_ops")),
 	index("events_event_slug_b44b2c04_like").using("btree", table.slug.asc().nullsLast().op("varchar_pattern_ops")),
 	index("events_event_venue_id_ffde28fd").using("btree", table.venueId.asc().nullsLast().op("int8_ops")),
@@ -256,8 +281,7 @@ export const eventsSearchquery = pgTable("events_searchquery", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "events_searchquery_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
 	query: varchar({ length: 500 }).notNull(),
-	// source is a legacy field (was scraper key); now blank=True, default='' after migration 0022
-	source: varchar({ length: 120 }).notNull().default(''),
+	source: varchar({ length: 120 }).notNull(),
 	isActive: boolean("is_active").notNull(),
 	lastRunAt: timestamp("last_run_at", { withTimezone: true, mode: 'string' }),
 	eventsFoundCount: integer("events_found_count").notNull(),
@@ -265,7 +289,6 @@ export const eventsSearchquery = pgTable("events_searchquery", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).notNull(),
 }, (table) => [
 	index("events_searchquery_is_active_4a99a794").using("btree", table.isActive.asc().nullsLast().op("bool_ops")),
-	// unique_source_query was dropped in migration 0022; replaced by unique_query on query alone
 	unique("unique_query").on(table.query),
 ]);
 
@@ -285,7 +308,10 @@ export const eventsScraperrun = pgTable("events_scraperrun", {
 	triggeredById: integer("triggered_by_id"),
 	pid: integer(),
 	logOutput: text("log_output").notNull(),
+	discordMessageId: varchar("discord_message_id", { length: 30 }),
 }, (table) => [
+	index("events_scraperrun_discord_message_id_bf6ea8b9").using("btree", table.discordMessageId.asc().nullsLast().op("text_ops")),
+	index("events_scraperrun_discord_message_id_bf6ea8b9_like").using("btree", table.discordMessageId.asc().nullsLast().op("varchar_pattern_ops")),
 	index("events_scraperrun_scraper_key_671ad7a7").using("btree", table.scraperKey.asc().nullsLast().op("text_ops")),
 	index("events_scraperrun_scraper_key_671ad7a7_like").using("btree", table.scraperKey.asc().nullsLast().op("varchar_pattern_ops")),
 	index("events_scraperrun_status_4d2f1125").using("btree", table.status.asc().nullsLast().op("text_ops")),
@@ -331,4 +357,71 @@ export const eventsOrganizer = pgTable("events_organizer", {
 	index("events_organizer_status_7939e7fb_like").using("btree", table.status.asc().nullsLast().op("varchar_pattern_ops")),
 	uniqueIndex("unique_organizer_source_external_id").using("btree", table.source.asc().nullsLast().op("text_ops"), table.externalId.asc().nullsLast().op("text_ops")).where(sql`((external_id)::text > ''::text)`),
 	unique("events_organizer_slug_key").on(table.slug),
+]);
+
+export const axesAccessattemptexpiration = pgTable("axes_accessattemptexpiration", {
+	accessAttemptId: integer("access_attempt_id").primaryKey().notNull(),
+	expiresAt: timestamp("expires_at", { withTimezone: true, mode: 'string' }).notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.accessAttemptId],
+			foreignColumns: [axesAccessattempt.id],
+			name: "axes_accessattemptex_access_attempt_id_6b73a47a_fk_axes_acce"
+		}),
+]);
+
+export const axesAccessfailurelog = pgTable("axes_accessfailurelog", {
+	id: integer().primaryKey().generatedByDefaultAsIdentity({ name: "axes_accessfailurelog_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	userAgent: varchar("user_agent", { length: 255 }).notNull(),
+	ipAddress: inet("ip_address"),
+	username: varchar({ length: 255 }),
+	httpAccept: varchar("http_accept", { length: 1025 }).notNull(),
+	pathInfo: varchar("path_info", { length: 255 }).notNull(),
+	attemptTime: timestamp("attempt_time", { withTimezone: true, mode: 'string' }).notNull(),
+	lockedOut: boolean("locked_out").notNull(),
+}, (table) => [
+	index("axes_accessfailurelog_ip_address_2e9f5a7f").using("btree", table.ipAddress.asc().nullsLast().op("inet_ops")),
+	index("axes_accessfailurelog_user_agent_ea145dda").using("btree", table.userAgent.asc().nullsLast().op("text_ops")),
+	index("axes_accessfailurelog_user_agent_ea145dda_like").using("btree", table.userAgent.asc().nullsLast().op("varchar_pattern_ops")),
+	index("axes_accessfailurelog_username_a8b7e8a4").using("btree", table.username.asc().nullsLast().op("text_ops")),
+	index("axes_accessfailurelog_username_a8b7e8a4_like").using("btree", table.username.asc().nullsLast().op("varchar_pattern_ops")),
+]);
+
+export const axesAccesslog = pgTable("axes_accesslog", {
+	id: integer().primaryKey().generatedByDefaultAsIdentity({ name: "axes_accesslog_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	userAgent: varchar("user_agent", { length: 255 }).notNull(),
+	ipAddress: inet("ip_address"),
+	username: varchar({ length: 255 }),
+	httpAccept: varchar("http_accept", { length: 1025 }).notNull(),
+	pathInfo: varchar("path_info", { length: 255 }).notNull(),
+	attemptTime: timestamp("attempt_time", { withTimezone: true, mode: 'string' }).notNull(),
+	logoutTime: timestamp("logout_time", { withTimezone: true, mode: 'string' }),
+	sessionHash: varchar("session_hash", { length: 64 }).notNull(),
+}, (table) => [
+	index("axes_accesslog_ip_address_86b417e5").using("btree", table.ipAddress.asc().nullsLast().op("inet_ops")),
+	index("axes_accesslog_user_agent_0e659004").using("btree", table.userAgent.asc().nullsLast().op("text_ops")),
+	index("axes_accesslog_user_agent_0e659004_like").using("btree", table.userAgent.asc().nullsLast().op("varchar_pattern_ops")),
+	index("axes_accesslog_username_df93064b").using("btree", table.username.asc().nullsLast().op("text_ops")),
+	index("axes_accesslog_username_df93064b_like").using("btree", table.username.asc().nullsLast().op("varchar_pattern_ops")),
+]);
+
+export const axesAccessattempt = pgTable("axes_accessattempt", {
+	id: integer().primaryKey().generatedByDefaultAsIdentity({ name: "axes_accessattempt_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 2147483647, cache: 1 }),
+	userAgent: varchar("user_agent", { length: 255 }).notNull(),
+	ipAddress: inet("ip_address"),
+	username: varchar({ length: 255 }),
+	httpAccept: varchar("http_accept", { length: 1025 }).notNull(),
+	pathInfo: varchar("path_info", { length: 255 }).notNull(),
+	attemptTime: timestamp("attempt_time", { withTimezone: true, mode: 'string' }).notNull(),
+	getData: text("get_data").notNull(),
+	postData: text("post_data").notNull(),
+	failuresSinceStart: integer("failures_since_start").notNull(),
+}, (table) => [
+	index("axes_accessattempt_ip_address_10922d9c").using("btree", table.ipAddress.asc().nullsLast().op("inet_ops")),
+	index("axes_accessattempt_user_agent_ad89678b").using("btree", table.userAgent.asc().nullsLast().op("text_ops")),
+	index("axes_accessattempt_user_agent_ad89678b_like").using("btree", table.userAgent.asc().nullsLast().op("varchar_pattern_ops")),
+	index("axes_accessattempt_username_3f2d4ca0").using("btree", table.username.asc().nullsLast().op("text_ops")),
+	index("axes_accessattempt_username_3f2d4ca0_like").using("btree", table.username.asc().nullsLast().op("varchar_pattern_ops")),
+	unique("axes_accessattempt_username_ip_address_user_agent_8ea22282_uniq").on(table.username, table.userAgent, table.ipAddress),
+	check("axes_accessattempt_failures_since_start_check", sql`failures_since_start >= 0`),
 ]);

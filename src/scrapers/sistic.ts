@@ -3,10 +3,10 @@ import { BaseScraper, type RunResult, type ScrapedEvent } from './base.js';
 import { saveEvents } from './save.js';
 
 const SITE = 'https://www.sistic.com.sg';
-const SEARCH_API = `${SITE}/sistic/docroot/api/get-solr-search-results`;
+const CMS_API = 'https://cms.sistic.com.sg/sistic/docroot/api/events';
 const SOURCE_URL = `${SITE}/events`;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; EventScraper/1.0)', Accept: 'application/json' };
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 30;
 const CLIENT = '1';
 
 interface SisticItem {
@@ -38,17 +38,19 @@ const parseSisticDate = (dateStr: string): Date | null => {
 const fetchAllEvents = async (): Promise<SisticItem[]> => {
   const items: SisticItem[] = [];
   let first = 0;
+  let total: number | null = null;
   while (true) {
     try {
-      const resp = await got(SEARCH_API, {
+      const resp = await got(CMS_API, {
         headers: HEADERS,
-        searchParams: { client: CLIENT, first, limit: PAGE_SIZE, search: '*' },
+        searchParams: { client: CLIENT, first, limit: PAGE_SIZE, sort_type: 'date', sort_order: 'ASC', index: 'global' },
         timeout: { request: 30_000 },
-      }).json<{ data?: SisticItem[] }>();
+      }).json<{ data?: SisticItem[]; total_records?: number }>();
+      if (total === null && resp.total_records) total = resp.total_records;
       const data = resp.data ?? [];
       if (!data.length) break;
       items.push(...data);
-      if (data.length < PAGE_SIZE) break;
+      if (total !== null && items.length >= total) break;
       first += data.length;
     } catch (err) {
       console.error(`sistic: listing (first=${first}) failed:`, err);
@@ -63,7 +65,7 @@ export class SisticScraper extends BaseScraper {
 
   async run(): Promise<RunResult> {
     const listings = await fetchAllEvents();
-    console.log(`sistic: ${listings.length} listings`);
+    console.log(`sistic: ${listings.length} events from CMS API`);
 
     const events: ScrapedEvent[] = [];
 

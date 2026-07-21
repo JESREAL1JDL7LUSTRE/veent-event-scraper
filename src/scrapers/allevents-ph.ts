@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
-import { chromium } from 'playwright';
 import { BaseScraper, type RunResult, type ScrapedEvent, type ScrapedVenue } from './base.js';
+import { createStealthBrowser } from './camoufox.js';
 import { saveEvents } from './save.js';
 
 const CITIES = [
@@ -67,15 +67,13 @@ export class AllEventsPHScraper extends BaseScraper {
 
   async run(): Promise<RunResult> {
     const allEvents: ScrapedEvent[] = [];
-    const browser = await chromium.launch({ headless: true });
+    const browser = await createStealthBrowser();
 
     try {
       for (const city of CITIES) {
         const url = `https://allevents.in/${city.slug}/all`;
         console.log(`allevents_ph: fetching ${url}`);
-        const context = await browser.newContext({
-          userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        });
+        const context = await browser.newContext({ viewport: null });
         const page = await context.newPage();
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
